@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>JITOOL BF30 — 18GA 30mm 충전식 타카 3D 뷰어</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -17,7 +17,7 @@
     <div class="brand-pill">
       <div class="brand-logo">JITOOL</div>
       <div class="brand-meta">
-        <h1>BF30 3D CAD 뷰어</h1>
+        <h1>BF30<span class="desktop-title-ext"> 3D CAD 뷰어</span></h1>
         <span>18GA. 30mm Brad Nailer · 충전식 타카 (Rev. 2024.07.09)</span>
       </div>
     </div>
@@ -31,8 +31,15 @@
     </div>
   </header>
 
-  <!-- Left Quick Control Dock -->
-  <aside class="left-dock">
+  <!-- Left Quick Control Dock (Slide-up Sheet on Mobile) -->
+  <aside class="left-dock" id="left-dock">
+    <div class="sheet-mobile-header">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header-row">
+        <strong>뷰 모드 · 시뮬레이션 · 시점</strong>
+        <button class="hud-close" id="btn-close-controls" title="닫기">✕</button>
+      </div>
+    </div>
     <section class="panel-card">
       <div class="panel-title">
         <span>뷰 모드 (View Mode)</span>
@@ -94,8 +101,15 @@
     </section>
   </aside>
 
-  <!-- Right BOM & Specs Drawer -->
+  <!-- Right BOM & Specs Drawer (Slide-up Sheet on Mobile) -->
   <aside class="right-drawer" id="right-drawer">
+    <div class="sheet-mobile-header">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header-row">
+        <strong>BF30 부품 리스트 &amp; 제원</strong>
+        <button class="hud-close" id="btn-close-drawer" title="닫기">✕</button>
+      </div>
+    </div>
     <div class="drawer-tabs">
       <button class="drawer-tab active" data-tab="bom">부품 리스트 (91)</button>
       <button class="drawer-tab" data-tab="specs">제품 제원</button>
@@ -172,7 +186,7 @@
     <div class="hud-desc" id="hud-desc">설명</div>
   </div>
 
-  <!-- Bottom Controls Hint -->
+  <!-- Bottom Controls Hint (Desktop) -->
   <div class="hint-bar">
     <span><b>좌클릭 드래그</b> 회전</span>
     <span><b>우클릭 드래그</b> 이동</span>
@@ -180,6 +194,26 @@
     <span><b>부품 클릭</b> 상세 보기</span>
     <span><b>Space</b> 타정</span>
   </div>
+
+  <!-- Mobile Bottom Action Dock (<= 768px only) -->
+  <nav class="mobile-bottom-bar" id="mobile-bottom-bar" aria-label="모바일 빠른 조작">
+    <button class="m-btn m-btn-fire" id="m-btn-fire">
+      <span class="m-icon">⚡</span>
+      <span>타정</span>
+    </button>
+    <button class="m-btn" id="m-btn-controls">
+      <span class="m-icon">⚙</span>
+      <span>조작/분해</span>
+    </button>
+    <button class="m-btn" id="m-btn-bom">
+      <span class="m-icon">☰</span>
+      <span>부품 (91)</span>
+    </button>
+    <button class="m-btn" id="m-btn-blueprint">
+      <span class="m-icon">📐</span>
+      <span>2D 도면</span>
+    </button>
+  </nav>
 
   <!-- 2D Official Blueprint & Part List Modal -->
   <div class="modal-backdrop" id="blueprint-modal">
