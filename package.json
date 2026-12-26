@@ -1,0 +1,17 @@
+{
+  "name": "jitool-bf30-3d-viewer",
+  "version": "1.0.0",
+  "description": "JITOOL BF30 (18GA 30mm Cordless Brad Nailer) Interactive 3D CAD & Product Viewer",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --outfile=dist/bundle.js --minify",
+    "dev": "esbuild src/main.js --bundle --format=iife --outfile=dist/bundle.js --watch",
+    "serve": "node server.js"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}
