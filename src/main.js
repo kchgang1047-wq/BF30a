@@ -111,14 +111,6 @@ bf30Root.traverse((obj) => {
 // =========================================================================
 // 4. ORBIT CONTROLS & CAMERA PRESETS
 // =========================================================================
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.065;
-controls.minDistance = 1.6;
-controls.maxDistance = 14.5;
-controls.target.set(0.14, -0.04, 0);
-controls.update();
-
 const CAM_PRESETS = {
   hero: { pos: [-3.75, 1.48, 5.15], target: [0.14, -0.04, 0] },
   left: { pos: [0.12, 0.0, 5.95], target: [0.12, -0.04, 0] },
@@ -127,6 +119,39 @@ const CAM_PRESETS = {
   top: { pos: [0.05, 6.2, 0.75], target: [0.05, -0.04, 0] },
   internal: { pos: [-0.45, 1.25, 3.65], target: [-0.08, 0.36, 0] }
 };
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+const isMobileView = () => window.innerWidth <= 768;
+
+function getAdaptivePreset(name) {
+  const base = CAM_PRESETS[name] || CAM_PRESETS.hero;
+  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+  if (!isMobileView() && aspect >= 0.85) {
+    return { pos: [...base.pos], target: [...base.target] };
+  }
+  // Portrait / mobile: center X cleanly and pull camera back so entire BF30 fits with comfortable margin
+  const zoomScale = aspect < 0.85 ? Math.min(1.75, Math.max(1.22, 0.96 / Math.max(aspect, 0.45))) : 1.12;
+  const sheetOpen = document.body.classList.contains('mobile-sheet-open');
+  const tx = -0.06;
+  const ty = sheetOpen ? -0.78 : -0.06;
+  const tz = base.target[2];
+  const dx = (base.pos[0] - base.target[0]) * zoomScale;
+  const dy = (base.pos[1] - base.target[1]) * zoomScale;
+  const dz = (base.pos[2] - base.target[2]) * zoomScale;
+  return {
+    pos: [tx + dx, ty + dy, tz + dz],
+    target: [tx, ty, tz]
+  };
+}
+
+const initPreset = getAdaptivePreset('hero');
+camera.position.set(...initPreset.pos);
+controls.minDistance = 1.6;
+controls.maxDistance = 16.5;
+controls.target.set(...initPreset.target);
+controls.update();
 
 let camTransition = null;
 function flyCameraTo(posArr, targetArr, duration = 0.55) {
@@ -230,8 +255,10 @@ function selectAssembly(meshKey, { focusCamera = false, specificPart = null, scr
   });
 
   if (scrollToBom && specificPart) {
-    // Ensure right drawer is open and showing BOM tab
-    if (rightDrawer.classList.contains('collapsed')) {
+    // Ensure right drawer is open and showing BOM tab (on mobile, close controls sheet cleanly)
+    if (isMobileView()) {
+      openMobileSheet('bom');
+    } else if (rightDrawer.classList.contains('collapsed')) {
       rightDrawer.classList.remove('collapsed');
       btnToggleDrawer.classList.add('active');
     }
@@ -285,10 +312,12 @@ function selectAssembly(meshKey, { focusCamera = false, specificPart = null, scr
     const assy = assemblies[meshKey];
     if (assy) {
       const worldCenter = assy.focusPoint.clone().add(assy.group.position);
-      const offset = new THREE.Vector3(-1.35, 0.55, 2.05);
+      const mobileScale = isMobileView() ? 1.45 : 1.0;
+      const offset = new THREE.Vector3(-1.35 * mobileScale, 0.55 * mobileScale, 2.05 * mobileScale);
+      const yShift = isMobileView() && document.body.classList.contains('mobile-sheet-open') ? -0.45 : 0;
       flyCameraTo(
-        [worldCenter.x + offset.x, worldCenter.y + offset.y, worldCenter.z + offset.z],
-        [worldCenter.x, worldCenter.y, worldCenter.z],
+        [worldCenter.x + offset.x, worldCenter.y + offset.y + yShift, worldCenter.z + offset.z],
+        [worldCenter.x, worldCenter.y + yShift, worldCenter.z],
         0.55
       );
     }
@@ -574,6 +603,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
   if (dist > 5) return; // User was orbiting, not clicking
   const hitKey = getHitMeshKey(e.clientX, e.clientY);
+  if (!hitKey && isMobileView() && document.body.classList.contains('mobile-sheet-open')) {
+    openMobileSheet(null);
+    return;
+  }
   const matchingCallout = PART_CALLOUTS.find((c) => c.meshKey === hitKey);
   const primaryPart = matchingCallout ? bomByNo.get(matchingCallout.no) : PARTS_BOM.find((p) => p.meshKey === hitKey);
   selectAssembly(hitKey, { focusCamera: false, specificPart: primaryPart || null, scrollToBom: Boolean(primaryPart) });
@@ -599,18 +632,20 @@ explodeSlider.addEventListener('input', () => {
 // Camera Preset Buttons
 document.querySelectorAll('[data-cam]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const preset = CAM_PRESETS[btn.dataset.cam];
-    if (preset) {
-      if (btn.dataset.cam === 'internal' && currentViewMode === 'solid') {
+    const camKey = btn.dataset.cam;
+    if (CAM_PRESETS[camKey]) {
+      if (camKey === 'internal' && currentViewMode === 'solid') {
         setViewMode('cutaway');
       }
-      flyCameraTo(preset.pos, preset.target);
+      const p = getAdaptivePreset(camKey);
+      flyCameraTo(p.pos, p.target);
     }
   });
 });
 
 document.getElementById('btn-reset-cam').addEventListener('click', () => {
-  flyCameraTo(CAM_PRESETS.hero.pos, CAM_PRESETS.hero.target);
+  const p = getAdaptivePreset('hero');
+  flyCameraTo(p.pos, p.target);
 });
 
 // Simulation Controls
@@ -685,12 +720,68 @@ btnTheme.addEventListener('click', () => {
   gridHelper.material.opacity = isLightStudio ? 0.25 : 0.48;
 });
 
+const leftDock = document.getElementById('left-dock');
 const rightDrawer = document.getElementById('right-drawer');
 const btnToggleDrawer = document.getElementById('btn-toggle-drawer');
+const mBtnControls = document.getElementById('m-btn-controls');
+const mBtnBom = document.getElementById('m-btn-bom');
+const mBtnFire = document.getElementById('m-btn-fire');
+const mBtnBlueprint = document.getElementById('m-btn-blueprint');
+
+function openMobileSheet(sheet) {
+  const prevOpen = document.body.classList.contains('mobile-sheet-open');
+  const openControls = sheet === 'controls';
+  const openBom = sheet === 'bom';
+
+  leftDock.classList.toggle('mobile-open', openControls);
+  rightDrawer.classList.toggle('mobile-open', openBom);
+  rightDrawer.classList.toggle('collapsed', !openBom);
+  btnToggleDrawer.classList.toggle('active', openBom);
+  mBtnControls.classList.toggle('active', openControls);
+  mBtnBom.classList.toggle('active', openBom);
+
+  const nowOpen = openControls || openBom;
+  document.body.classList.toggle('mobile-sheet-open', nowOpen);
+
+  // Smoothly shift 3D BF30 upward into upper visible viewport half when bottom sheet opens on mobile!
+  if (isMobileView() && prevOpen !== nowOpen) {
+    const p = getAdaptivePreset('hero');
+    flyCameraTo(p.pos, p.target, 0.38);
+  }
+}
+
+// Start with clean full-screen 3D view on smartphones!
+if (isMobileView()) {
+  rightDrawer.classList.add('collapsed');
+  rightDrawer.classList.remove('mobile-open');
+  btnToggleDrawer.classList.remove('active');
+}
+
 btnToggleDrawer.addEventListener('click', () => {
-  const collapsed = rightDrawer.classList.toggle('collapsed');
-  btnToggleDrawer.classList.toggle('active', !collapsed);
+  if (isMobileView()) {
+    const willOpen = !rightDrawer.classList.contains('mobile-open');
+    openMobileSheet(willOpen ? 'bom' : null);
+  } else {
+    const collapsed = rightDrawer.classList.toggle('collapsed');
+    btnToggleDrawer.classList.toggle('active', !collapsed);
+  }
 });
+
+mBtnFire.addEventListener('click', handleFire);
+mBtnControls.addEventListener('click', () => {
+  const willOpen = !leftDock.classList.contains('mobile-open');
+  openMobileSheet(willOpen ? 'controls' : null);
+});
+mBtnBom.addEventListener('click', () => {
+  const willOpen = !rightDrawer.classList.contains('mobile-open');
+  openMobileSheet(willOpen ? 'bom' : null);
+});
+mBtnBlueprint.addEventListener('click', () => {
+  openMobileSheet(null);
+  modalBackdrop.classList.add('open');
+});
+document.getElementById('btn-close-controls').addEventListener('click', () => openMobileSheet(null));
+document.getElementById('btn-close-drawer').addEventListener('click', () => openMobileSheet(null));
 
 // Drawer Tabs (BOM vs Specs)
 document.querySelectorAll('.drawer-tab').forEach((tab) => {
@@ -753,10 +844,27 @@ document.getElementById('modal-zoom-out').addEventListener('click', () => {
 // =========================================================================
 // 9. RESIZE & MAIN RENDER LOOP
 // =========================================================================
+let wasMobileLayout = isMobileView();
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const nowMobile = isMobileView();
+  if (nowMobile !== wasMobileLayout) {
+    wasMobileLayout = nowMobile;
+    if (nowMobile) {
+      openMobileSheet(null);
+    } else {
+      leftDock.classList.remove('mobile-open');
+      rightDrawer.classList.remove('mobile-open');
+      rightDrawer.classList.remove('collapsed');
+      btnToggleDrawer.classList.add('active');
+      document.body.classList.remove('mobile-sheet-open');
+    }
+    const p = getAdaptivePreset('hero');
+    flyCameraTo(p.pos, p.target, 0.35);
+  }
 });
 
 const clock = new THREE.Clock();
